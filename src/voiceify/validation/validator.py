@@ -24,7 +24,10 @@ CORE_PRESCRIPTION_FIELDS = (
 
 
 class PrescriptionValidator:
-    """Validates structural, mathematical, and safety invariants on prescriptions."""
+    """Validates structural, quantity-consistency, and draft-status invariants.
+
+    NOTE: Performs structural validation only — NOT clinical verification or review.
+    """
 
     def validate(
         self,

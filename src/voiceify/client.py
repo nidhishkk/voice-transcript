@@ -118,7 +118,9 @@ class Voiceify:
         *,
         strict: bool = False,
     ) -> ValidationResult:
-        """Validate a structured prescription against schema and clinical safety rules.
+        """Validate a structured prescription against schema and draft-invariant rules.
+
+        NOTE: Performs structural validation only — does NOT perform clinical verification.
 
         Args:
             prescription: A Prescription, PrescriptionResult, or serialized dict.

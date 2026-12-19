@@ -1,6 +1,6 @@
 # Voiceify — Gemini-Powered Voice-to-Prescription Python SDK
 
-Voiceify is a modular Python SDK that converts a doctor's spoken audio recording—or direct dictation text—into a validated, structured prescription draft using Google's official Gen AI Python SDK (`google-genai`).
+Voiceify is a modular Python SDK that converts a doctor's spoken audio recording—or direct dictation text—into a structurally validated, structured prescription draft using Google's official Gen AI Python SDK (`google-genai`).
 
 **Doctor's Audio -> Gemini AI -> Structured Medical Prescription**
 
@@ -16,7 +16,8 @@ Voiceify is a modular Python SDK that converts a doctor's spoken audio recording
 - **Traceable Self-Corrections:** Preserves original dictation alongside self-corrections (e.g., when a doctor revises a strength or dosage mid-sentence).
 - **Safety-First Medicine Normalization:** Standardizes generic names, brands, aliases, and common speech variations against a sample local reference database without silently substituting look-alike or ambiguous drug names.
 - **Unambiguous Quantity Derivation:** Distinguishes `explicit`, `derived`, and `unknown` quantities, deriving totals only when dosage unit count, frequency, and duration in days are mathematically unambiguous.
-- **Validation & Safety Invariants:** Exposes `validate_prescription()` returning structured errors, warnings, missing-field summaries, and uncertainty counts.
+- **Structural Validation & Draft Invariants:** Exposes `validate_prescription()` returning structural errors, warnings, missing-field summaries, and uncertainty counts. This checks schema/quantity invariants only and does **not** perform clinical verification.
+- **Reference-Data Verification (Optional):** Exposes `verify_prescription()` via `MedicineVerifier` to compare extracted medicine names and strengths strictly against supplied reference records (`SAMPLE_MEDICINE_DATABASE` by default), without modifying extracted fields or substituting medicines.
 
 ---
 
@@ -41,8 +42,10 @@ voiceify/
 │   ├── medicines/
 │   │   ├── database.py      # Small sample reference database for testing/normalization
 │   │   └── normalizer.py    # Non-substituting medicine name standardizer
-│   └── validation/
-│       └── validator.py     # Structural and clinical-safety prescription validator
+│   ├── validation/
+│   │   └── validator.py     # Structural and draft-invariant validator (not clinical verification)
+│   └── verification/
+│       └── medicine_verifier.py # Reference-data comparison service (MedicineVerifier)
 ├── tests/                   # Unit & optional integration tests
 ├── examples/                # Sample audio and text scripts
 ├── .env.example
@@ -107,11 +110,11 @@ Voiceify reads `GEMINI_API_KEY` (and optional `GEMINI_MODEL`) from environment v
 cp .env.example .env
 ```
 
-2. Set your key and verified audio-capable model (for example `gemini-3.8-flash`, `gemini-3.5-flash-lite`, or `gemini-4-hydrogen`):
+2. Set your key and a verified audio-capable Gemini model ID (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, or `gemini-4-hydrogen`). Note that `VoiceifyConfig` defaults to `gemini-3.8-flash`, while `.env.example` sets `gemini-3.5-flash-lite` for lower latency and higher Free Tier throughput:
 
 ```env
 GEMINI_API_KEY=your_api_key_here
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Alternatively, pass `api_key` directly when initializing `Voiceify` (never commit API keys to source control).
@@ -216,7 +219,7 @@ All SDK exceptions inherit from `VoiceifyError` and redact any API key patterns 
 - `ProviderError` — Gemini API errors, authentication failures, timeouts, or quota limits (`429`).
 - `TranscriptionError` — audio is silent, empty, or inaudible.
 - `ExtractionError` — malformed/invalid JSON response from the model or empty text input.
-- `PrescriptionValidationError` — structural or safety invariant failure (e.g., when calling `validate_prescription(..., strict=True)`).
+- `PrescriptionValidationError` — structural or draft-invariant failure (e.g., when calling `validate_prescription(..., strict=True)`).
 
 ---
 
@@ -242,12 +245,13 @@ VOICEIFY_RUN_INTEGRATION=1 GEMINI_API_KEY=your_key pytest -m integration -v
 
 ---
 
-## Medical Safety Limitations
+## Medical Safety Limitations & Validation Scope
 
+- **Structural validation vs. clinical review:** `validate_prescription()` checks schema integrity, `pending_doctor_review` status, name presence, and quantity/status consistency only. `verify_prescription()` compares extracted values strictly against supplied reference records (and never invents strengths). Neither method performs clinical verification, drug-interaction screening, or medical decision-making.
 - Voiceify only transcribes and structures instructions explicitly supported by the doctor's audio or text.
 - It **never** recommends medicines, generates treatment plans, guesses missing dosages/routes/strengths, or substitutes similar-sounding drug names.
-- All outputs carry `status="pending_doctor_review"` and require clinician review before any clinical or dispensing action.
-- The bundled `SAMPLE_MEDICINE_DATABASE` is a small sample dataset for testing and normalization demonstrations only; it is not a complete clinical formulary.
+- All outputs carry `status="pending_doctor_review"` and require review and approval by a licensed clinician before any clinical or dispensing action.
+- The bundled `SAMPLE_MEDICINE_DATABASE` is a small 18-entry sample dataset for testing and demonstration only; it is not a complete clinical formulary.
 - Clinical accuracy has not been certified against a medically reviewed benchmark dataset; use only synthetic or de-identified recordings during development and testing.
 
 ---
